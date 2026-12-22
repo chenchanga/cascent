@@ -1,0 +1,106 @@
+local S={P=game:GetService("Players"),R=game:GetService("RunService"),L=nil,C=nil,c={E=true,F=60,S=0.15,T=false,V=true,BG=true,GL=true,C1=Color3.fromRGB(255,255,255),C2=Color3.fromRGB(0,120,255),GC=Color3.fromRGB(0,100,255),BC=Color3.fromRGB(255,255,255),BT=0.35,BO=180},n=180,N=24,b={},g={},i={},z={},lastM=nil,lastR=nil,lastV=nil,lastBG=nil,lastGL=nil,glowInit=false,bg=nil}
+S.L,S.C=S.P.LocalPlayer,workspace.CurrentCamera
+do
+    S.bg=Drawing.new("Circle")
+    S.bg.Filled,S.bg.NumSides,S.bg.Color,S.bg.Transparency,S.bg.Thickness=true,S.n,S.c.BC,S.c.BT,1
+    S.bg.Visible=S.c.V and S.c.BG
+    pcall(function() S.bg.ZIndex=1 end)
+end
+do
+    for k=1,S.N do
+        S.z[k]={}
+        for j=1,S.n do
+            local x=Drawing.new("Line")
+            x.Thickness,x.Transparency,x.Visible=3,0.2,S.c.V and S.c.GL
+            pcall(function() x.ZIndex=2 end)
+            S.z[k][j]=x
+        end
+    end
+end
+do
+    for j=1,S.n do
+        local x,a,y=Drawing.new("Line"),Drawing.new("Line"),Drawing.new("Line")
+        x.Thickness,x.Transparency,x.Visible=1,1,S.c.V
+        a.Thickness,a.Transparency,a.Visible=1,1,S.c.V
+        y.Thickness,y.Transparency,y.Visible=1,1,S.c.V
+        pcall(function() x.ZIndex,a.ZIndex,y.ZIndex=3,3,4 end)
+        S.b[j],S.i[j],S.g[j]=x,a,y
+    end
+end
+function S.sync(mode,m,r)
+    local c,bgVis,glVis=S.c,S.c.V and S.c.BG,S.c.V and S.c.GL
+    if mode=="vis" then
+        S.bg.Visible,S.bg.Color,S.bg.Transparency=bgVis,c.BC,c.BT
+        for k=1,S.N do
+            for j=1,S.n do S.z[k][j].Visible=glVis end
+        end
+        return
+    end
+    S.bg.Position,S.bg.Radius,S.bg.Color,S.bg.Transparency,S.bg.Visible=m,math.max(0,r+c.BO),c.BC,c.BT,bgVis
+    for j=1,S.n do
+        local a,d=(j-1)/S.n*math.pi*2,j/S.n*math.pi*2
+        local ca,sa,cd,sd=math.cos(a),math.sin(a),math.cos(d),math.sin(d)
+        for k=1,S.N do
+            local e,rad=k/S.N,r+0.2+k*0.8
+            local line=S.z[k][j]
+            line.From,line.To,line.Color=Vector2.new(m.X+ca*rad,m.Y+sa*rad),Vector2.new(m.X+cd*rad,m.Y+sd*rad),c.GC
+            local fade=e*e*(3-2*e)
+            line.Transparency,line.Visible=0.92*(1-fade),glVis
+        end
+    end
+end
+function S.u(m,r)
+    local c=S.c
+    local fovC,cenC=(S.lastR~=r),(S.lastM==nil) or ((S.lastM-m).Magnitude>0.01)
+    local visC=(S.lastV~=c.V) or (S.lastBG~=c.BG) or (S.lastGL~=c.GL)
+    if (not S.glowInit) or fovC or cenC then
+        S.sync("full",m,r)
+        S.glowInit,S.lastM,S.lastR,S.lastV,S.lastBG,S.lastGL=true,m,r,c.V,c.BG,c.GL
+    elseif visC then
+        S.sync("vis",m,r)
+        S.lastV,S.lastBG,S.lastGL=c.V,c.BG,c.GL
+    end
+    for j=1,S.n do
+        local x=(j-1)/S.n
+        local t=x<0.5 and x*2 or (x-0.5)*2
+        t=t*t*(3-2*t)
+        if x>=0.5 then t=1-t end
+        local v=c.C1:Lerp(c.C2,t)
+        local a,d=(j-1)/S.n*math.pi*2,j/S.n*math.pi*2
+        local ca,sa,cd,sd=math.cos(a),math.sin(a),math.cos(d),math.sin(d)
+        S.g[j].From,S.g[j].To,S.g[j].Color,S.g[j].Visible=Vector2.new(m.X+ca*r,m.Y+sa*r),Vector2.new(m.X+cd*r,m.Y+sd*r),v,c.V
+        local r1,r2=r+0.5,r-0.5
+        S.b[j].From,S.b[j].To,S.b[j].Color,S.b[j].Visible=Vector2.new(m.X+ca*r1,m.Y+sa*r1),Vector2.new(m.X+cd*r1,m.Y+sd*r1),Color3.fromRGB(0,0,0),c.V
+        S.i[j].From,S.i[j].To,S.i[j].Color,S.i[j].Visible=Vector2.new(m.X+ca*r2,m.Y+sa*r2),Vector2.new(m.X+cd*r2,m.Y+sd*r2),Color3.fromRGB(0,0,0),c.V
+    end
+end
+function S.h()
+    local c,t,s,m=S.c,nil,S.c.F,S.C.ViewportSize/2
+    for _,p in ipairs(S.P:GetPlayers()) do
+        if p~=S.L then
+            local a=p.Character
+            local v,w=a and a:FindFirstChild("Head"),a and a:FindFirstChildOfClass("Humanoid")
+            if v and w and w.Health>0 and (not c.T or p.Team~=S.L.Team) then
+                local x,y=S.C:WorldToViewportPoint(v.Position)
+                if y then
+                    local d=(Vector2.new(x.X,x.Y)-m).Magnitude
+                    if d<s then s,t=d,v end
+                end
+            end
+        end
+    end
+    return t
+end
+S.R.RenderStepped:Connect(function()
+    S.C=workspace.CurrentCamera
+    local m=S.C.ViewportSize/2
+    S.u(m,S.c.F)
+    if not S.c.E then return end
+    local t=S.h()
+    if t then
+        local f=CFrame.new(S.C.CFrame.Position,t.Position)
+        S.C.CFrame=S.C.CFrame:Lerp(f,math.clamp(S.c.S,0.01,1))
+    end
+end)
+
+--12.22 2026
